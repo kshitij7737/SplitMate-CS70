@@ -1,0 +1,43 @@
+name: Desktop verification
+on:
+  push:
+    paths: ['src/**', 'verification/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  swing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and test
+        run: |
+          mkdir classes evidence
+          javac -encoding UTF-8 -d classes src/*.java verification/*.java
+          java -cp classes SplitMateTest
+          java -cp classes DemoTest
+      - name: Exercise windows and capture evidence
+        working-directory: evidence
+        run: |
+          set -euo pipefail
+          cp ../verification/sample_data.txt splitmate_data.txt
+          xvfb-run -a timeout 60 java -cp ../classes D | tee expense-log.txt
+          grep -F 'SUMMARY total=Rs. 4,000.00' expense-log.txt
+          grep -F 'Owes' expense-log.txt || grep -F 'owes' expense-log.txt
+          xvfb-run -a timeout 60 java -cp ../classes G run | tee actions-log.txt
+          java -cp ../classes G reload | tee reopen-log.txt
+          printf 'BROKEN\n' > splitmate_data.txt
+          xvfb-run -a timeout 45 java -cp ../classes G main | tee recovery-log.txt
+          cmp <(printf 'BROKEN\n') splitmate_data_damaged_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-evidence
+          path: |
+            evidence/*.png
+            evidence/*-log.txt
