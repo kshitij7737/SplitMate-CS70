@@ -3,7 +3,7 @@ import java.util.LinkedHashMap;
 
 /**
  * Each person owes a percentage of the bill. The percentages have to add up to 100.
- * Shares are rounded to the nearest paisa, and any difference goes to the biggest share.
+ * Whole paise are allocated first, then remaining paise go to the largest remainders.
  *
  * @author Kshitij Taluja
  */
@@ -23,6 +23,7 @@ public class PercentExpense extends Expense {
             if (Double.isNaN(p) || Double.isInfinite(p)) {
                 throw new InvalidEntryException("The percentage for " + name + " is not a number.");
             }
+            if (p > 100) throw new InvalidEntryException("A percentage cannot exceed 100.");
             if (p < 0) {
                 throw new InvalidEntryException("The percentage for " + name
                          + " cannot be negative.");
@@ -46,18 +47,22 @@ public class PercentExpense extends Expense {
     public LinkedHashMap<String, Long> getShares() {
         LinkedHashMap<String, Long> shares = new LinkedHashMap<>();
         long assigned = 0;
-        String largest = null;
+        LinkedHashMap<String, Long> remainders = new LinkedHashMap<>();
         for (String name : percents.keySet()) {
-            long share = Math.round(getAmount() * percents.get(name) / 100.0);
-            shares.put(name, share);
-            assigned += share;
-            if (largest == null || share > shares.get(largest)) {
-                largest = name;
-            }
+            long basisPoints = Math.round(percents.get(name) * 100);
+            long numerator = getAmount() * basisPoints;
+            long wholePaise = numerator / 10000;
+            shares.put(name, wholePaise);
+            remainders.put(name, numerator % 10000);
+            assigned += wholePaise;
         }
-        // Give the rounding difference (at most a few paise) to the person with the largest share,
-        // so nobody can end up with a share below zero
-        shares.put(largest, shares.get(largest) + (getAmount() - assigned));
+        // Stable sort keeps participant order when two remainders tie.
+        var ranked = new java.util.ArrayList<>(shares.keySet());
+        ranked.sort(java.util.Comparator.comparingLong((String n) -> remainders.get(n)).reversed());
+        for (int i = 0; i < getAmount() - assigned; i++) {
+            String name = ranked.get(i);
+            shares.put(name, shares.get(name) + 1);
+        }
         return shares;
     }
 
@@ -73,7 +78,7 @@ public class PercentExpense extends Expense {
             if (sb.length() > 0) {
                 sb.append(",");
             }
-            sb.append(name).append(":").append(String.format("%.2f", percents.get(name)));
+            sb.append(name).append(":").append(String.format(java.util.Locale.ROOT, "%.2f", percents.get(name)));
         }
         return fileLineStart("PERCENT") + SEPARATOR + sb;
     }

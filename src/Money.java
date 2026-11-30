@@ -74,6 +74,6 @@ public class Money {
 
       // For the save file, e.g. 123450 becomes "1234.50"
       public static String plain(long paise) {
-          return String.format("%.2f", paise / 100.0);
+          return String.format(java.util.Locale.ROOT, "%.2f", paise / 100.0);
       }
 }
