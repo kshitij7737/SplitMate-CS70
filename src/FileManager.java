@@ -42,7 +42,9 @@ public class FileManager {
     // Saves to a temporary file first, then replaces the real file with it.
     // That way, if the app closes halfway through saving, the old file is still fine.
     public void save(Group group) throws IOException {
-        File temp = new File(file.getAbsolutePath() + ".tmp");
+        File temp = Files.createTempFile(file.getAbsoluteFile().getParentFile().toPath(),
+                "splitmate-", ".tmp").toFile();
+        try {
         PrintWriter out = new PrintWriter(temp, "UTF-8");
         try {
             out.println(HEADER);
@@ -59,7 +61,16 @@ public class FileManager {
         } finally {
             out.close();
         }
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        if (out.checkError()) throw new IOException("Could not write the complete group.");
+        try {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        } finally {
+            Files.deleteIfExists(temp.toPath());
+        }
     }
 
     // Loads the group from the file.
@@ -86,6 +97,7 @@ public class FileManager {
                 String[] f = line.split("\\|", -1);
                 if (f[0].equals("GROUP")) {
                     need(f, 2);
+                    if (group != null) throw new IOException("Duplicate group header.");
                     group = new Group(f[1]);
                 } else if (group == null) {
                     throw new IOException("The group name is missing.");
@@ -169,7 +181,13 @@ private double number(String text) throws IOException {
 }
 
 private long money(String text) throws IOException {
-    return Money.toPaise(number(text));
+    try {
+        long paise = new java.math.BigDecimal(text).movePointRight(2).longValueExact();
+        if (paise < 0 || paise > Money.MAX_PAISE) throw new ArithmeticException();
+        return paise;
+    } catch (NumberFormatException | ArithmeticException ex) {
+        throw new IOException("Invalid monetary value: " + text);
+    }
 }
 
 private LocalDate date(String text) throws IOException {
@@ -199,11 +217,13 @@ private Category category(String text) throws IOException {
     // Splits "Aman:300.00,Riya:200.00" into {"Aman","300.00"} and {"Riya","200.00"}
     private ArrayList<String[]> pairs(String text) throws IOException {
         ArrayList<String[]> result = new ArrayList<>();
-        for (String item : text.split(",")) {
+        java.util.HashSet<String> names = new java.util.HashSet<>();
+        for (String item : text.split(",", -1)) {
             String[] pair = item.split(":");
             if (pair.length != 2) {
                 throw new IOException("\"" + item + "\" should look like Name:amount.");
             }
+            if (!names.add(pair[0])) throw new IOException("Repeated participant: " + pair[0]);
             result.add(pair);
         }
         return result;

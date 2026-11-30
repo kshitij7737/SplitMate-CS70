@@ -66,6 +66,7 @@ public class SplitMateTest {
         System.out.println("------------------------------------------------------------");
         int total = passed + failed;
         System.out.println(passed + " passed, " + failed + " failed, " + total + " total");
+        if (failed > 0) throw new AssertionError("One or more tests failed.");
     }
 
     // ---------------- Splitting ----------------

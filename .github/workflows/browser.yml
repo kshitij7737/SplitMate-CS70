@@ -1,0 +1,14 @@
+name: Browser verification
+on:
+  push:
+    paths: ['index.html', 'verification/browser.py', '.github/workflows/browser.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright
+      - run: python verification/browser.py

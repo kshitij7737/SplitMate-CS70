@@ -22,6 +22,7 @@ public class ExactExpense extends Expense {
             if (amounts.get(name) < 0) {
                 throw new InvalidEntryException("The amount for " + name + " cannot be negative.");
             }
+            if (amounts.get(name) > amount) throw new InvalidEntryException("A share exceeds the bill.");
             total += amounts.get(name);
         }
         if (total != amount) {

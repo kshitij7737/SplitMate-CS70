@@ -31,6 +31,7 @@ jobs:
           grep -F 'Owes' expense-log.txt || grep -F 'owes' expense-log.txt
           xvfb-run -a timeout 60 java -cp ../classes G run | tee actions-log.txt
           java -cp ../classes G reload | tee reopen-log.txt
+          xvfb-run -a timeout 30 java -cp ../classes Reopen | tee -a reopen-log.txt
           printf 'BROKEN\n' > splitmate_data.txt
           xvfb-run -a timeout 45 java -cp ../classes G main | tee recovery-log.txt
           cmp <(printf 'BROKEN\n') splitmate_data_damaged_*.txt
